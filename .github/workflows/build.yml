@@ -1,0 +1,34 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -o .app.zip -d extracted
+      - name: Generate debug keystore
+        run: |
+          mkdir -p extracted/.app
+          keytool -genkeypair -v \
+            -keystore extracted/.app/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build APK
+        run: |
+          GRADLE_DIR=$(dirname $(find extracted -name gradlew | head -n 1))
+          cd "$GRADLE_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
